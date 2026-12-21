@@ -73,3 +73,50 @@ CREATE TABLE IF NOT EXISTS events_log (
   payload TEXT,
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
+
+CREATE TABLE IF NOT EXISTS team_members (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  org_id INTEGER NOT NULL REFERENCES orgs(id),
+  name TEXT NOT NULL,
+  email TEXT,
+  role TEXT NOT NULL DEFAULT 'agent', -- owner | admin | agent
+  status TEXT NOT NULL DEFAULT 'active', -- active | invited
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS tickets (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  org_id INTEGER NOT NULL REFERENCES orgs(id),
+  contact_id INTEGER REFERENCES contacts(id),
+  order_id INTEGER REFERENCES orders(id),
+  subject TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'open', -- open | pending | resolved
+  priority TEXT NOT NULL DEFAULT 'normal', -- low | normal | high
+  assignee TEXT,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS broadcasts (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  org_id INTEGER NOT NULL REFERENCES orgs(id),
+  name TEXT NOT NULL,
+  message_template TEXT NOT NULL,
+  audience TEXT NOT NULL DEFAULT 'all', -- all | cod_risk | cancelled
+  status TEXT NOT NULL DEFAULT 'draft', -- draft | sent
+  recipient_count INTEGER NOT NULL DEFAULT 0,
+  sent_at TEXT,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS shipments (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  org_id INTEGER NOT NULL REFERENCES orgs(id),
+  order_id INTEGER NOT NULL REFERENCES orders(id),
+  courier TEXT NOT NULL DEFAULT 'Delhivery',
+  awb_number TEXT,
+  status TEXT NOT NULL DEFAULT 'pending_pickup',
+  -- pending_pickup | in_transit | out_for_delivery | delivered | rto_initiated | rto_delivered
+  last_update TEXT,
+  updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+);

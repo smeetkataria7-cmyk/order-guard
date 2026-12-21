@@ -86,6 +86,19 @@ tr:last-child td { border-bottom: none; }
 .badge.cod_risk { background: #fef3c7; color: #92400e; }
 .badge.on { background: #dcfce7; color: #166534; }
 .badge.off { background: #f3f4f6; color: #6b7280; }
+.badge.pending_pickup { background: #f3f4f6; color: #6b7280; }
+.badge.in_transit { background: #e0e7ff; color: #4338ca; }
+.badge.out_for_delivery { background: #fef3c7; color: #92400e; }
+.badge.delivered { background: #dcfce7; color: #166534; }
+.badge.rto_initiated { background: #fee2e2; color: #b91c1c; }
+.badge.rto_delivered { background: #fee2e2; color: #b91c1c; }
+.badge.open { background: #fef3c7; color: #92400e; }
+.badge.pending { background: #e0e7ff; color: #4338ca; }
+.badge.resolved { background: #dcfce7; color: #166534; }
+.badge.draft { background: #f3f4f6; color: #6b7280; }
+.badge.sent { background: #dcfce7; color: #166534; }
+.badge.invited { background: #fef3c7; color: #92400e; }
+.badge.active { background: #dcfce7; color: #166534; }
 
 .panel { background: #fff; border: 1px solid #e6e7ea; border-radius: 10px; padding: 18px; margin-bottom: 20px; }
 .panel h3 { margin-top: 0; }

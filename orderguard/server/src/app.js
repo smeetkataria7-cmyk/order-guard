@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { db, ensureDemoOrg } from './db.js';
 import { seedDefaultWorkflows, logMessage, upsertContact, upsertConversation } from './workflows.js';
 import { handleShopifyOrderEvent } from './shopify.js';
-import { getMockSentLog } from './whatsapp.js';
+import { getMockSentLog, sendWhatsAppMessage } from './whatsapp.js';
 import { seedDemoData } from './seed.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -267,6 +267,115 @@ app.post('/api/ai-agent/ask', (req, res) => {
     answer:
       "I'm a demo AI agent for OrderGuard. Ask me about a specific order (e.g. \"status of #1042\"), COD risk, or RTO rate — I answer from your live order data.",
   });
+});
+
+// ---- Shipments / courier RTO tracking (mock courier data) ----
+app.get('/api/shipments', (req, res) => {
+  const shipments = db
+    .prepare(
+      `SELECT shipments.*, orders.order_number, contacts.name AS contact_name
+       FROM shipments
+       JOIN orders ON orders.id = shipments.order_id
+       JOIN contacts ON contacts.id = orders.contact_id
+       WHERE shipments.org_id = ? ORDER BY shipments.updated_at DESC`
+    )
+    .all(org.id);
+  res.json({ shipments });
+});
+
+// ---- Tickets ----
+app.get('/api/tickets', (req, res) => {
+  const tickets = db
+    .prepare(
+      `SELECT tickets.*, contacts.name AS contact_name, orders.order_number
+       FROM tickets
+       LEFT JOIN contacts ON contacts.id = tickets.contact_id
+       LEFT JOIN orders ON orders.id = tickets.order_id
+       WHERE tickets.org_id = ? ORDER BY tickets.updated_at DESC`
+    )
+    .all(org.id);
+  res.json({ tickets });
+});
+
+app.patch('/api/tickets/:id', (req, res) => {
+  const ticket = db.prepare('SELECT * FROM tickets WHERE id = ? AND org_id = ?').get(req.params.id, org.id);
+  if (!ticket) return res.status(404).json({ error: 'not found' });
+  if (typeof req.body.status === 'string') {
+    db.prepare("UPDATE tickets SET status = ?, updated_at = datetime('now') WHERE id = ?").run(
+      req.body.status,
+      ticket.id
+    );
+  }
+  res.json({ ticket: db.prepare('SELECT * FROM tickets WHERE id = ?').get(ticket.id) });
+});
+
+// ---- Team members ----
+app.get('/api/team', (req, res) => {
+  const members = db.prepare('SELECT * FROM team_members WHERE org_id = ? ORDER BY id ASC').all(org.id);
+  res.json({ members });
+});
+
+app.post('/api/team', (req, res) => {
+  const { name, email, role } = req.body;
+  if (!name || !email) return res.status(400).json({ error: 'name and email required' });
+  const info = db
+    .prepare("INSERT INTO team_members (org_id, name, email, role, status) VALUES (?, ?, ?, ?, 'invited')")
+    .run(org.id, name, email, role || 'agent');
+  res.json({ member: db.prepare('SELECT * FROM team_members WHERE id = ?').get(info.lastInsertRowid) });
+});
+
+// ---- Broadcasts ----
+app.get('/api/broadcasts', (req, res) => {
+  const broadcasts = db.prepare('SELECT * FROM broadcasts WHERE org_id = ? ORDER BY id DESC').all(org.id);
+  res.json({ broadcasts });
+});
+
+app.post('/api/broadcasts', (req, res) => {
+  const { name, message_template, audience } = req.body;
+  if (!name || !message_template) return res.status(400).json({ error: 'name and message_template required' });
+  const info = db
+    .prepare('INSERT INTO broadcasts (org_id, name, message_template, audience) VALUES (?, ?, ?, ?)')
+    .run(org.id, name, message_template, audience || 'all');
+  res.json({ broadcast: db.prepare('SELECT * FROM broadcasts WHERE id = ?').get(info.lastInsertRowid) });
+});
+
+app.post('/api/broadcasts/:id/send', async (req, res) => {
+  const broadcast = db.prepare('SELECT * FROM broadcasts WHERE id = ? AND org_id = ?').get(req.params.id, org.id);
+  if (!broadcast) return res.status(404).json({ error: 'not found' });
+  if (broadcast.status === 'sent') return res.status(400).json({ error: 'already sent' });
+
+  let recipients;
+  if (broadcast.audience === 'cod_risk') {
+    recipients = db
+      .prepare(
+        `SELECT DISTINCT contacts.* FROM contacts
+         JOIN orders ON orders.contact_id = contacts.id
+         WHERE contacts.org_id = ? AND orders.cod_risk_score >= 70`
+      )
+      .all(org.id);
+  } else if (broadcast.audience === 'cancelled') {
+    recipients = db
+      .prepare(
+        `SELECT DISTINCT contacts.* FROM contacts
+         JOIN orders ON orders.contact_id = contacts.id
+         WHERE contacts.org_id = ? AND orders.status = 'cancelled'`
+      )
+      .all(org.id);
+  } else {
+    recipients = db.prepare('SELECT * FROM contacts WHERE org_id = ?').all(org.id);
+  }
+
+  for (const contact of recipients) {
+    const body = broadcast.message_template.replace(/\{\{name\}\}/g, contact.name || 'there');
+    await sendWhatsAppMessage(contact.phone, body);
+    const convo = upsertConversation(org.id, contact.id);
+    logMessage(convo.id, 'out', body, true);
+  }
+
+  db.prepare(
+    "UPDATE broadcasts SET status = 'sent', recipient_count = ?, sent_at = datetime('now') WHERE id = ?"
+  ).run(recipients.length, broadcast.id);
+  res.json({ ok: true, recipientCount: recipients.length });
 });
 
 app.use((req, res) => res.status(404).json({ error: 'not found' }));

@@ -7,6 +7,10 @@ const PAGE_TITLES = {
   aiagent: 'AI Agent',
   reports: 'Reports',
   connect: 'Connect Accounts',
+  shipments: 'Shipments / RTO Tracking',
+  tickets: 'Tickets',
+  broadcasts: 'Broadcasts',
+  team: 'Team',
   devtools: 'Dev Tools (simulate Shopify)',
 };
 
@@ -249,6 +253,166 @@ function wireAiAgent() {
   };
 }
 
+async function renderShipments() {
+  const { shipments } = await api('/api/shipments');
+  if (!shipments.length) return `<div class="empty">No shipments yet.</div>`;
+  return `
+    <table>
+      <thead><tr><th>Order</th><th>Customer</th><th>Courier</th><th>AWB</th><th>Status</th><th>Last update</th></tr></thead>
+      <tbody>
+        ${shipments
+          .map(
+            (s) => `<tr>
+              <td>${escapeHtml(s.order_number)}</td>
+              <td>${escapeHtml(s.contact_name)}</td>
+              <td>${escapeHtml(s.courier)}</td>
+              <td>${escapeHtml(s.awb_number)}</td>
+              <td><span class="badge ${s.status}">${s.status.replace(/_/g, ' ')}</span></td>
+              <td>${escapeHtml(s.last_update || s.updated_at)}</td>
+            </tr>`
+          )
+          .join('')}
+      </tbody>
+    </table>
+  `;
+}
+
+async function renderTickets() {
+  const { tickets } = await api('/api/tickets');
+  if (!tickets.length) return `<div class="empty">No tickets yet.</div>`;
+  return `
+    <table>
+      <thead><tr><th>Subject</th><th>Customer</th><th>Order</th><th>Priority</th><th>Status</th><th>Assignee</th></tr></thead>
+      <tbody>
+        ${tickets
+          .map(
+            (t) => `<tr>
+              <td>${escapeHtml(t.subject)}</td>
+              <td>${escapeHtml(t.contact_name || '-')}</td>
+              <td>${escapeHtml(t.order_number || '-')}</td>
+              <td>${escapeHtml(t.priority)}</td>
+              <td><span class="badge ${t.status}" data-ticket-status="${t.id}" style="cursor:pointer;">${escapeHtml(t.status)}</span></td>
+              <td>${escapeHtml(t.assignee || '-')}</td>
+            </tr>`
+          )
+          .join('')}
+      </tbody>
+    </table>
+  `;
+}
+
+function wireTickets() {
+  const cycle = { open: 'pending', pending: 'resolved', resolved: 'open' };
+  document.querySelectorAll('[data-ticket-status]').forEach((el) => {
+    el.onclick = async () => {
+      const id = el.dataset.ticketStatus;
+      const current = [...el.classList].find((c) => cycle[c]);
+      const next = cycle[current] || 'open';
+      await api(`/api/tickets/${id}`, { method: 'PATCH', body: JSON.stringify({ status: next }) });
+      el.className = `badge ${next}`;
+      el.textContent = next;
+    };
+  });
+}
+
+async function renderBroadcasts() {
+  const { broadcasts } = await api('/api/broadcasts');
+  const rows = broadcasts.length
+    ? broadcasts
+        .map(
+          (b) => `<tr>
+            <td>${escapeHtml(b.name)}</td>
+            <td>${escapeHtml(b.audience)}</td>
+            <td><span class="badge ${b.status}">${escapeHtml(b.status)}</span></td>
+            <td>${b.recipient_count}</td>
+            <td>${b.status === 'draft' ? `<button class="btn" data-send-broadcast="${b.id}">Send now</button>` : escapeHtml(b.sent_at || '')}</td>
+          </tr>`
+        )
+        .join('')
+    : '';
+
+  return `
+    <div class="panel">
+      <h3>New broadcast</h3>
+      <div style="display:flex; flex-direction:column; gap:10px; max-width:520px;">
+        <label>Name <input id="bc-name" style="width:100%;padding:6px;" value="Flash sale announcement" /></label>
+        <label>Audience <select id="bc-audience" style="width:100%;padding:6px;">
+          <option value="all">All contacts</option>
+          <option value="cod_risk">High COD-risk contacts</option>
+          <option value="cancelled">Contacts with a cancelled order</option>
+        </select></label>
+        <label>Message <textarea id="bc-message" rows="3" style="width:100%;padding:6px;">Hi {{name}}, check out our new collection this week!</textarea></label>
+        <button class="btn" id="bc-create">Create draft</button>
+      </div>
+    </div>
+    <div class="panel">
+      <h3>Broadcasts</h3>
+      <table>
+        <thead><tr><th>Name</th><th>Audience</th><th>Status</th><th>Recipients</th><th></th></tr></thead>
+        <tbody>${rows}</tbody>
+      </table>
+    </div>
+  `;
+}
+
+function wireBroadcasts() {
+  document.getElementById('bc-create').onclick = async () => {
+    const name = document.getElementById('bc-name').value;
+    const audience = document.getElementById('bc-audience').value;
+    const message_template = document.getElementById('bc-message').value;
+    await api('/api/broadcasts', { method: 'POST', body: JSON.stringify({ name, message_template, audience }) });
+    await navigate('broadcasts');
+  };
+  document.querySelectorAll('[data-send-broadcast]').forEach((el) => {
+    el.onclick = async () => {
+      const id = el.dataset.sendBroadcast;
+      el.textContent = 'Sending...';
+      el.disabled = true;
+      await api(`/api/broadcasts/${id}/send`, { method: 'POST' });
+      await navigate('broadcasts');
+    };
+  });
+}
+
+async function renderTeam() {
+  const { members } = await api('/api/team');
+  return `
+    <div class="panel">
+      <h3>Invite a teammate</h3>
+      <div style="display:flex; gap:8px; max-width:560px;">
+        <input id="team-name" placeholder="Name" style="flex:1;padding:8px;" />
+        <input id="team-email" placeholder="Email" style="flex:1;padding:8px;" />
+        <select id="team-role" style="padding:8px;">
+          <option value="agent">Agent</option>
+          <option value="admin">Admin</option>
+        </select>
+        <button class="btn" id="team-invite">Invite</button>
+      </div>
+    </div>
+    <table>
+      <thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Status</th></tr></thead>
+      <tbody>
+        ${members
+          .map(
+            (m) => `<tr><td>${escapeHtml(m.name)}</td><td>${escapeHtml(m.email)}</td><td>${escapeHtml(m.role)}</td><td><span class="badge ${m.status}">${escapeHtml(m.status)}</span></td></tr>`
+          )
+          .join('')}
+      </tbody>
+    </table>
+  `;
+}
+
+function wireTeam() {
+  document.getElementById('team-invite').onclick = async () => {
+    const name = document.getElementById('team-name').value.trim();
+    const email = document.getElementById('team-email').value.trim();
+    const role = document.getElementById('team-role').value;
+    if (!name || !email) return;
+    await api('/api/team', { method: 'POST', body: JSON.stringify({ name, email, role }) });
+    await navigate('team');
+  };
+}
+
 function renderDevTools() {
   return `
     <div class="panel">
@@ -351,6 +515,17 @@ async function navigate(page) {
     } else if (page === 'aiagent') {
       content.innerHTML = renderAiAgent();
       wireAiAgent();
+    } else if (page === 'shipments') {
+      content.innerHTML = await renderShipments();
+    } else if (page === 'tickets') {
+      content.innerHTML = await renderTickets();
+      wireTickets();
+    } else if (page === 'broadcasts') {
+      content.innerHTML = await renderBroadcasts();
+      wireBroadcasts();
+    } else if (page === 'team') {
+      content.innerHTML = await renderTeam();
+      wireTeam();
     } else if (page === 'devtools') {
       content.innerHTML = renderDevTools();
       await wireDevTools();
