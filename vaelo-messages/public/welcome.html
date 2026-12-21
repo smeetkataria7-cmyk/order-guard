@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vaelo Messages: WhatsApp and Instagram in one inbox</title>
+<meta name="description" content="Vaelo Messages brings WhatsApp and Instagram conversations into one inbox, with automations and team seats.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root { --black:#0a0a0a; --ink:#161616; --panel:#1f1f1f; --line:rgba(244,242,236,.12); --off:#f4f2ec; --dim:#8c887e; --accent:#d6ff3f; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--black); color:var(--off); font-family:"Montserrat", system-ui, sans-serif; line-height:1.6; }
+  a { color: inherit; }
+  .wrap { max-width: 1040px; margin: 0 auto; padding: 0 24px; }
+  header { display:flex; justify-content:space-between; align-items:center; padding: 22px 0; }
+  .brand { font-weight: 800; font-size: 18px; text-decoration: none; }
+  .brand span { color: var(--accent); }
+  .btn { background: var(--accent); color: var(--black); border: 0; border-radius: 8px; padding: 12px 20px; font-weight: 700; text-decoration: none; display: inline-block; cursor: pointer; }
+  .btn.ghost { background: none; color: var(--off); border: 1px solid var(--line); }
+  .hero { padding: 80px 0 60px; }
+  .hero h1 { font-size: clamp(34px, 6vw, 60px); line-height: 1.08; margin: 0 0 18px; font-weight: 800; max-width: 760px; }
+  .hero h1 em { font-style: normal; color: var(--accent); }
+  .hero p { color: var(--dim); font-size: 18px; max-width: 620px; margin: 0 0 30px; }
+  .cta { display: flex; gap: 12px; flex-wrap: wrap; }
+  section { padding: 56px 0; border-top: 1px solid var(--line); }
+  h2 { font-size: 28px; margin: 0 0 8px; font-weight: 800; }
+  .lead { color: var(--dim); margin: 0 0 28px; }
+  .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+  .card { background: var(--ink); border: 1px solid var(--line); border-radius: 12px; padding: 20px; }
+  .card h3 { margin: 0 0 6px; font-size: 16px; }
+  .card p { margin: 0; color: var(--dim); font-size: 14px; }
+  .tag { display: inline-block; font-size: 11px; font-weight: 700; color: var(--black); background: var(--accent); border-radius: 10px; padding: 1px 8px; margin-left: 6px; vertical-align: middle; }
+  .tag.soon { background: var(--panel); color: var(--dim); border: 1px solid var(--line); }
+  ul.check { padding: 0; list-style: none; margin: 14px 0 0; color: var(--dim); font-size: 14px; }
+  ul.check li::before { content: "✓ "; color: var(--accent); font-weight: 800; }
+  footer { border-top: 1px solid var(--line); padding: 26px 0; color: var(--dim); font-size: 13px; }
+  @media (max-width: 800px) { .grid { grid-template-columns: 1fr; } .hero { padding: 48px 0 36px; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <a class="brand" href="welcome.html">Vaelo <span>Messages</span></a>
+    <nav class="cta">
+      <a class="btn ghost" href="/">Sign in</a>
+      <a class="btn" href="/">Start free</a>
+    </nav>
+  </header>
+
+  <div class="hero">
+    <h1>Every <em>WhatsApp</em> and <em>Instagram</em> conversation, in one inbox.</h1>
+    <p>Reply faster, let keyword rules answer the common questions, and hand the rest to your team. Built for agencies, brands and creators.</p>
+    <div class="cta">
+      <a class="btn" href="/">Start free</a>
+      <a class="btn ghost" href="#features">See what it does</a>
+    </div>
+  </div>
+</div>
+
+<section id="features">
+  <div class="wrap">
+    <h2>What you get</h2>
+    <p class="lead">Everything you need to answer customers on both channels, from one screen.</p>
+    <div class="grid">
+      <div class="card"><h3>Shared inbox</h3><p>WhatsApp and Instagram threads together. Assign, tag, set open, pending or closed, and search by name.</p></div>
+      <div class="card"><h3>Keyword automations</h3><p>When a message contains a keyword you choose, Vaelo sends your reply straight away. Turn rules on or off at any time.</p></div>
+      <div class="card"><h3>Team seats</h3><p>Add agents and admins with their own logins. Each plan includes a set number of seats.</p></div>
+      <div class="card"><h3>Contacts</h3><p>Every person who messages you is saved, with their stage and whether they are engaged this month.</p></div>
+      <div class="card"><h3>Broadcasts <span class="tag soon">Coming soon</span></h3><p>Send approved WhatsApp templates to a segment of contacts.</p></div>
+      <div class="card"><h3>AI copilot <span class="tag soon">Coming soon</span></h3><p>Suggested replies inside the inbox, drafted from your own knowledge base.</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="pricing">
+  <div class="wrap">
+    <h2>Plans</h2>
+    <p class="lead">Start free. Upgrade when your team and conversations grow. Final prices are announced at launch.</p>
+    <div class="grid">
+      <div class="card">
+        <h3>Free</h3>
+        <p>For trying it out with one person.</p>
+        <ul class="check"><li>1 seat</li><li>5 automations</li><li>Shared inbox</li><li>Contacts</li></ul>
+      </div>
+      <div class="card">
+        <h3>Pro</h3>
+        <p>For a small team that answers customers every day.</p>
+        <ul class="check"><li>5 seats</li><li>10 automations</li><li>Everything in Free</li><li>Analytics and API access</li></ul>
+      </div>
+      <div class="card">
+        <h3>Premium</h3>
+        <p>For agencies and larger teams.</p>
+        <ul class="check"><li>Unlimited seats and automations</li><li>Roles and permissions</li><li>Onboarding support</li></ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <h2>Before you connect</h2>
+    <p class="lead">WhatsApp and Instagram messaging needs a verified Meta Business account and Meta's approval. Vaelo can't send or receive live messages until that approval is done.</p>
+    <a class="btn" href="/">Create your account</a>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">Vaelo Messages is a product of Vaelo Creative. <a href="#">Terms</a> · <a href="#">Privacy</a></div>
+</footer>
+</body>
+</html>

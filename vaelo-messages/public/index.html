@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vaelo Messages</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<section id="auth" class="auth" hidden>
+  <div class="auth-card card">
+    <div class="brand">Vaelo <span>Messages</span></div>
+    <div class="auth-tabs">
+      <button class="chip active" data-auth="login">Sign in</button>
+      <button class="chip" data-auth="signup">Create account</button>
+    </div>
+    <form id="loginForm" class="stack">
+      <input name="email" type="email" required placeholder="Email" autocomplete="username">
+      <input name="password" type="password" required placeholder="Password" autocomplete="current-password">
+      <button class="btn" type="submit">Sign in</button>
+    </form>
+    <form id="forgotForm" class="stack" hidden>
+      <input name="email" type="email" required placeholder="Your account email">
+      <button class="btn" type="submit">Send reset link</button>
+    </form>
+    <form id="resetForm" class="stack" hidden>
+      <input name="password" type="password" required minlength="8" placeholder="New password (8+ characters)" autocomplete="new-password">
+      <button class="btn" type="submit">Set new password</button>
+    </form>
+    <p id="authNotice" class="notice" hidden></p>
+    <button class="chip link-btn" id="forgotLink">Forgot password?</button>
+    <form id="signupForm" class="stack" hidden>
+      <input name="orgName" required placeholder="Business name">
+      <input name="name" required placeholder="Your name">
+      <input name="email" type="email" required placeholder="Email" autocomplete="username">
+      <input name="password" type="password" required minlength="8" placeholder="Password (8+ characters)" autocomplete="new-password">
+      <button class="btn" type="submit">Create account</button>
+    </form>
+    <p id="authError" class="error" hidden></p>
+  </div>
+</section>
+
+<div id="verifyBanner" class="banner" hidden>
+  Confirm your email to secure your account. <button class="chip" id="resendVerify">Resend link</button>
+  <span id="verifyNotice"></span>
+</div>
+
+<div class="app" hidden id="appShell">
+  <aside class="side">
+    <div class="brand">Vaelo <span>Messages</span></div>
+    <nav>
+      <button class="nav-item active" data-page="inbox">Inbox <em id="unreadCount"></em></button>
+      <button class="nav-item" data-page="automations">Automations</button>
+      <button class="nav-item" data-page="contacts">Contacts</button>
+      <button class="nav-item" data-page="team">Team</button>
+      <button class="nav-item" data-page="settings">Connect accounts</button>
+      <button class="nav-item" data-page="billing">Billing</button>
+    </nav>
+    <div class="side-foot">
+      <div id="orgName"></div>
+      <div id="userName" class="muted-line"></div>
+      <button class="chip" id="logoutBtn">Sign out</button>
+    </div>
+  </aside>
+
+  <main class="main">
+    <!-- INBOX -->
+    <section class="page active" id="page-inbox">
+      <div class="inbox">
+        <div class="thread-list">
+          <div class="toolbar">
+            <input id="search" placeholder="Search conversations">
+            <div class="filters">
+              <button class="chip active" data-ch="all">All</button>
+              <button class="chip" data-ch="whatsapp">WhatsApp</button>
+              <button class="chip" data-ch="instagram">Instagram</button>
+            </div>
+            <div class="filters">
+              <button class="chip active" data-st="open">Open</button>
+              <button class="chip" data-st="pending">Pending</button>
+              <button class="chip" data-st="closed">Closed</button>
+            </div>
+          </div>
+          <ul id="threads"></ul>
+        </div>
+
+        <div class="thread-view" id="threadView">
+          <div class="empty">Select a conversation</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- AUTOMATIONS -->
+    <section class="page" id="page-automations">
+      <h1>Automations</h1>
+      <p class="muted">Keyword rules reply automatically when a message matches. Matching is case-insensitive.</p>
+      <form id="ruleForm" class="card form-row">
+        <input id="ruleChannel" required placeholder="Channel: whatsapp or instagram" list="chans">
+        <datalist id="chans"><option value="whatsapp"><option value="instagram"></datalist>
+        <input id="ruleKeyword" required placeholder="Keyword, e.g. price">
+        <input id="ruleReply" required placeholder="Auto-reply text">
+        <button class="btn" type="submit">Add rule</button>
+      </form>
+      <ul class="list" id="rules"></ul>
+    </section>
+
+    <!-- CONTACTS -->
+    <section class="page" id="page-contacts">
+      <h1>Contacts</h1>
+      <p class="muted">A contact is <strong>engaged</strong> when they have both sent and received at least one message in the month. Pro billing counts engaged contacts.</p>
+      <table class="table">
+        <thead><tr><th>Name</th><th>Channel</th><th>Stage</th><th>Engaged this month</th></tr></thead>
+        <tbody id="contactRows"></tbody>
+      </table>
+    </section>
+
+    <!-- TEAM -->
+    <section class="page" id="page-team">
+      <h1>Team</h1>
+      <p class="muted"><span id="seatCount"></span></p>
+      <form id="teamForm" class="card form-row">
+        <input name="name" required placeholder="Name">
+        <input name="email" type="email" required placeholder="Email">
+        <input name="password" type="password" required minlength="8" placeholder="Temporary password">
+        <select name="role" class="ctl">
+          <option value="agent">Agent</option>
+          <option value="admin">Admin</option>
+        </select>
+        <button class="btn" type="submit">Add member</button>
+      </form>
+      <p id="teamError" class="error" hidden></p>
+      <ul class="list" id="teamList"></ul>
+    </section>
+
+    <!-- CONNECT ACCOUNTS -->
+    <section class="page" id="page-settings">
+      <h1>Connect accounts</h1>
+      <p class="muted">Connect your WhatsApp Business number and Instagram account. You need Meta approval first. See the setup guide for the steps.</p>
+      <div class="card connect">
+        <h3>Your webhook settings</h3>
+        <p class="small">Callback URL (paste into Meta):</p>
+        <code id="callbackUrl" class="code"></code>
+        <p class="small" id="verifyStatus"></p>
+      </div>
+      <form id="connectForm" class="card stack connect">
+        <label class="small">WhatsApp phone number ID
+          <input name="waPhoneNumberId" placeholder="e.g. 106540352242922">
+        </label>
+        <label class="small">Instagram account ID
+          <input name="igAccountId" placeholder="e.g. 17841400000000000">
+        </label>
+        <button class="btn" type="submit">Save</button>
+        <p id="connectNotice" class="notice" hidden></p>
+      </form>
+    </section>
+
+    <!-- BILLING -->
+    <section class="page" id="page-billing">
+      <h1>Billing</h1>
+      <div id="upgradeBox"></div>
+      <div class="tiers">
+        <div class="card tier">
+          <h3>Free</h3><div class="price">$0</div>
+          <ul><li>1 seat</li><li>5 automations</li><li>Shared inbox</li><li>Broadcasts</li></ul>
+        </div>
+        <div class="card tier featured">
+          <h3>Pro</h3><div class="price">$15<small>/mo</small></div>
+          <ul><li>5 seats</li><li>10 automations</li><li>AI copilot</li><li>Analytics and API</li></ul>
+          <p class="muted small">Base price covers 500 engaged contacts.</p>
+        </div>
+        <div class="card tier">
+          <h3>Premium</h3><div class="price">Custom</div>
+          <ul><li>Unlimited seats</li><li>Unlimited automations</li><li>Roles and permissions</li><li>Dedicated manager</li></ul>
+        </div>
+      </div>
+      <div class="card usage" id="usage"></div>
+      <div class="card calc">
+        <h3>Pro cost calculator</h3>
+        <label>Engaged contacts per month: <strong id="engVal">2,500</strong></label>
+        <input type="range" id="engRange" min="500" max="100000" step="500" value="2500">
+        <p>Estimated price: <strong id="engPrice"></strong>. Rate used is a placeholder curve for planning, to be replaced with the final Vaelo price list.</p>
+      </div>
+    </section>
+  </main>
+</div>
+<script src="app.js"></script>
+</body>
+</html>
