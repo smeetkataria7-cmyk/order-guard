@@ -178,6 +178,97 @@ app.get('/api/dev/whatsapp-log', (req, res) => {
   res.json({ log: getMockSentLog() });
 });
 
+// ---- Connect Accounts (status only — no real OAuth yet) ----
+app.get('/api/connect-status', (req, res) => {
+  res.json({
+    shopify: {
+      connected: !!org.shop_domain,
+      shop_domain: org.shop_domain,
+      note: org.shop_domain
+        ? 'Demo store connected (simulated). Connect a real store to replace this with live orders.'
+        : 'Not connected.',
+    },
+    whatsapp: {
+      provider: process.env.INTERAKT_API_KEY ? 'interakt' : process.env.META_ACCESS_TOKEN ? 'meta' : 'mock',
+      connected: !!(process.env.INTERAKT_API_KEY || process.env.META_ACCESS_TOKEN),
+      note: process.env.INTERAKT_API_KEY
+        ? 'Sending live via Interakt.'
+        : process.env.META_ACCESS_TOKEN
+        ? 'Sending live via Meta Graph API.'
+        : 'Mock mode: messages are logged, not sent. Add an Interakt API key to go live.',
+    },
+  });
+});
+
+// ---- Reports ----
+app.get('/api/reports/overview', (req, res) => {
+  const messagesByDay = db
+    .prepare(
+      `SELECT date(created_at) AS day, SUM(CASE WHEN direction='out' THEN 1 ELSE 0 END) AS out_count,
+              SUM(CASE WHEN direction='in' THEN 1 ELSE 0 END) AS in_count
+       FROM messages
+       JOIN conversations ON conversations.id = messages.conversation_id
+       WHERE conversations.org_id = ?
+       GROUP BY date(created_at) ORDER BY day ASC`
+    )
+    .all(org.id);
+
+  const workflowPerformance = db
+    .prepare('SELECT name, trigger, total_enrolled FROM workflows WHERE org_id = ? ORDER BY total_enrolled DESC')
+    .all(org.id);
+
+  const ordersByStatus = db
+    .prepare('SELECT status, COUNT(*) AS c FROM orders WHERE org_id = ? GROUP BY status')
+    .all(org.id);
+
+  res.json({ messagesByDay, workflowPerformance, ordersByStatus });
+});
+
+// ---- AI Agent (demo mode: answers from order/contact data, no external LLM call) ----
+app.post('/api/ai-agent/ask', (req, res) => {
+  const question = String(req.body.question || '').trim();
+  if (!question) return res.status(400).json({ error: 'question required' });
+  const q = question.toLowerCase();
+
+  const orderMatch = q.match(/#?(\d{3,})/);
+  if (orderMatch) {
+    const order = db
+      .prepare(
+        `SELECT orders.*, contacts.name AS contact_name FROM orders
+         JOIN contacts ON contacts.id = orders.contact_id
+         WHERE orders.org_id = ? AND orders.order_number LIKE ?`
+      )
+      .get(org.id, `%${orderMatch[1]}%`);
+    if (order) {
+      return res.json({
+        answer: `Order ${order.order_number} for ${order.contact_name} is currently "${order.status}". Total: Rs. ${order.total_price}. COD risk score: ${order.cod_risk_score}/100.`,
+      });
+    }
+    return res.json({ answer: `I could not find an order matching ${orderMatch[0]}.` });
+  }
+  if (q.includes('rto') || q.includes('return') || q.includes('cancel')) {
+    const cancelledCount = db
+      .prepare("SELECT COUNT(*) AS c FROM orders WHERE org_id = ? AND status = 'cancelled'")
+      .get(org.id).c;
+    const total = db.prepare('SELECT COUNT(*) AS c FROM orders WHERE org_id = ?').get(org.id).c;
+    return res.json({
+      answer: `You have ${cancelledCount} cancelled/RTO orders out of ${total} total (${total ? Math.round((cancelledCount / total) * 100) : 0}% RTO rate). High COD-risk orders are automatically followed up via WhatsApp before cancellation.`,
+    });
+  }
+  if (q.includes('cod') || q.includes('risk')) {
+    const codAtRisk = db
+      .prepare("SELECT COUNT(*) AS c FROM orders WHERE org_id = ? AND cod_risk_score >= 70")
+      .get(org.id).c;
+    return res.json({
+      answer: `${codAtRisk} orders currently score 70+ on COD risk. These automatically get a WhatsApp confirmation workflow to reduce the chance of a returned shipment.`,
+    });
+  }
+  return res.json({
+    answer:
+      "I'm a demo AI agent for OrderGuard. Ask me about a specific order (e.g. \"status of #1042\"), COD risk, or RTO rate — I answer from your live order data.",
+  });
+});
+
 app.use((req, res) => res.status(404).json({ error: 'not found' }));
 
 const port = process.env.PORT || 3000;

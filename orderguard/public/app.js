@@ -4,6 +4,9 @@ const PAGE_TITLES = {
   orders: 'Orders',
   inbox: 'Inbox',
   workflows: 'Workflows',
+  aiagent: 'AI Agent',
+  reports: 'Reports',
+  connect: 'Connect Accounts',
   devtools: 'Dev Tools (simulate Shopify)',
 };
 
@@ -148,6 +151,104 @@ async function renderThread(convoId) {
   };
 }
 
+async function renderConnect() {
+  const status = await api('/api/connect-status');
+  return `
+    <div class="panel">
+      <h3>Shopify</h3>
+      <p><span class="badge ${status.shopify.connected ? 'confirmed' : 'cancelled'}">${status.shopify.connected ? 'Connected' : 'Not connected'}</span>
+      &nbsp; ${escapeHtml(status.shopify.shop_domain || '')}</p>
+      <p style="color:#6b7280;">${escapeHtml(status.shopify.note)}</p>
+    </div>
+    <div class="panel">
+      <h3>WhatsApp (via ${escapeHtml(status.whatsapp.provider)})</h3>
+      <p><span class="badge ${status.whatsapp.connected ? 'confirmed' : 'cod_risk'}">${status.whatsapp.connected ? 'Live' : 'Mock mode'}</span></p>
+      <p style="color:#6b7280;">${escapeHtml(status.whatsapp.note)}</p>
+    </div>
+  `;
+}
+
+async function renderReports() {
+  const { messagesByDay, workflowPerformance, ordersByStatus } = await api('/api/reports/overview');
+  const maxMsg = Math.max(1, ...messagesByDay.map((d) => d.out_count + d.in_count));
+
+  const barsHtml = messagesByDay.length
+    ? `<div style="display:flex; align-items:flex-end; gap:10px; height:140px;">
+        ${messagesByDay
+          .map((d) => {
+            const h = Math.round(((d.out_count + d.in_count) / maxMsg) * 120) || 2;
+            return `<div style="display:flex;flex-direction:column;align-items:center;gap:4px;">
+              <div style="width:28px; height:${h}px; background:#17181a; border-radius:4px;" title="${d.out_count} out / ${d.in_count} in"></div>
+              <div style="font-size:11px; color:#9aa0a6;">${escapeHtml(d.day.slice(5))}</div>
+            </div>`;
+          })
+          .join('')}
+      </div>`
+    : `<div class="empty">No message activity yet.</div>`;
+
+  return `
+    <div class="panel">
+      <h3>Messages by day</h3>
+      ${barsHtml}
+    </div>
+    <div class="panel">
+      <h3>Workflow performance</h3>
+      <table>
+        <thead><tr><th>Workflow</th><th>Trigger</th><th>Enrolled</th></tr></thead>
+        <tbody>
+          ${workflowPerformance.map((w) => `<tr><td>${escapeHtml(w.name)}</td><td>${escapeHtml(w.trigger)}</td><td>${w.total_enrolled}</td></tr>`).join('')}
+        </tbody>
+      </table>
+    </div>
+    <div class="panel">
+      <h3>Orders by status</h3>
+      <div style="display:flex; gap:10px; flex-wrap:wrap;">
+        ${ordersByStatus.map((o) => `<span class="badge ${o.status}">${escapeHtml(o.status)}: ${o.c}</span>`).join('')}
+      </div>
+    </div>
+  `;
+}
+
+function renderAiAgent() {
+  return `
+    <div class="panel">
+      <h3>Test the AI Agent</h3>
+      <p style="color:#6b7280;">Demo mode: answers come straight from your order data, e.g. try "status of #1042" or "what's my RTO rate".</p>
+      <div id="agent-chat" style="display:flex; flex-direction:column; gap:10px; max-width:600px; min-height:120px; margin-bottom:12px;"></div>
+      <div style="display:flex; gap:8px; max-width:600px;">
+        <input id="agent-input" type="text" placeholder="Ask something..." style="flex:1; padding:8px 10px; border:1px solid #e6e7ea; border-radius:6px;" />
+        <button class="btn" id="agent-send">Ask</button>
+      </div>
+    </div>
+  `;
+}
+
+function wireAiAgent() {
+  const chat = document.getElementById('agent-chat');
+  const input = document.getElementById('agent-input');
+  const send = document.getElementById('agent-send');
+  const push = (who, text) => {
+    const div = document.createElement('div');
+    div.className = `msg ${who === 'you' ? 'out' : 'in'}`;
+    div.style.maxWidth = '80%';
+    div.textContent = text;
+    chat.appendChild(div);
+    chat.scrollTop = chat.scrollHeight;
+  };
+  const ask = async () => {
+    const question = input.value.trim();
+    if (!question) return;
+    push('you', question);
+    input.value = '';
+    const { answer } = await api('/api/ai-agent/ask', { method: 'POST', body: JSON.stringify({ question }) });
+    push('agent', answer);
+  };
+  send.onclick = ask;
+  input.onkeydown = (e) => {
+    if (e.key === 'Enter') ask();
+  };
+}
+
 function renderDevTools() {
   return `
     <div class="panel">
@@ -243,6 +344,13 @@ async function navigate(page) {
           await renderThread(activeConvoId);
         };
       });
+    } else if (page === 'connect') {
+      content.innerHTML = await renderConnect();
+    } else if (page === 'reports') {
+      content.innerHTML = await renderReports();
+    } else if (page === 'aiagent') {
+      content.innerHTML = renderAiAgent();
+      wireAiAgent();
     } else if (page === 'devtools') {
       content.innerHTML = renderDevTools();
       await wireDevTools();
