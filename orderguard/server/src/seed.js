@@ -25,9 +25,9 @@ const SHIPMENT_STATUSES = [
   'rto_initiated',
 ];
 
-function backdate(table, idColumn, id, daysAgo) {
+function backdate(table, idColumn, id, daysAgo, column = 'created_at') {
   if (!daysAgo) return;
-  db.prepare(`UPDATE ${table} SET created_at = datetime('now', ?) WHERE ${idColumn} = ?`).run(
+  db.prepare(`UPDATE ${table} SET ${column} = datetime('now', ?) WHERE ${idColumn} = ?`).run(
     `-${daysAgo} days`,
     id
   );
@@ -58,7 +58,7 @@ export async function seedDemoData(orgId) {
       .prepare('SELECT * FROM conversations WHERE org_id = ? AND contact_id = ?')
       .get(orgId, order.contact_id);
     if (convo) {
-      backdate('conversations', 'id', convo.id, o.daysAgo);
+      backdate('conversations', 'id', convo.id, o.daysAgo, 'updated_at');
       backdate('messages', 'conversation_id', convo.id, o.daysAgo);
     }
 
