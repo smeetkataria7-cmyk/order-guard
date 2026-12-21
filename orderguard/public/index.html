@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>OrderGuard</title>
+<link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+<div class="app">
+  <div class="sidebar">
+    <div class="brand"><span class="dot"></span> OrderGuard</div>
+    <div class="plan-badge" id="plan-badge">Pro plan</div>
+    <nav>
+      <a data-page="home" class="active">Home</a>
+      <a data-page="contacts">Contacts</a>
+      <a data-page="orders">Orders</a>
+      <a data-page="inbox">Inbox</a>
+      <a data-page="workflows">Workflows</a>
+      <a data-page="devtools">Dev Tools</a>
+    </nav>
+  </div>
+  <div class="main">
+    <div class="topbar"><h1 id="page-title">Home</h1></div>
+    <div class="content" id="content"></div>
+  </div>
+</div>
+<script src="app.js"></script>
+</body>
+</html>
