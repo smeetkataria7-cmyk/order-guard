@@ -163,6 +163,14 @@ async function renderConnect() {
       <p><span class="badge ${status.shopify.connected ? 'confirmed' : 'cancelled'}">${status.shopify.connected ? 'Connected' : 'Not connected'}</span>
       &nbsp; ${escapeHtml(status.shopify.shop_domain || '')}</p>
       <p style="color:#6b7280;">${escapeHtml(status.shopify.note)}</p>
+      <div style="display:flex; gap:8px; max-width:520px; margin-top:10px;">
+        <input id="shop-domain-input" placeholder="your-store.myshopify.com" style="flex:1;padding:8px;" value="${escapeHtml(status.shopify.shop_domain === 'demo-store.myshopify.com' ? '' : status.shopify.shop_domain || '')}" />
+        <button class="btn" id="shop-domain-save">Save</button>
+      </div>
+      <p style="margin-top:14px; color:#6b7280;">Once saved, add this webhook URL in your Shopify admin
+        (<b>Settings &rarr; Notifications &rarr; Webhooks &rarr; Create webhook</b>), format <b>JSON</b>,
+        for events <b>Order creation</b>, <b>Order cancellation</b>, and <b>Order fulfillment</b>:</p>
+      <code style="display:block; background:#f3f4f6; padding:10px; border-radius:6px; word-break:break-all;">${escapeHtml(status.shopify.webhook_url)}</code>
     </div>
     <div class="panel">
       <h3>WhatsApp (via ${escapeHtml(status.whatsapp.provider)})</h3>
@@ -170,6 +178,17 @@ async function renderConnect() {
       <p style="color:#6b7280;">${escapeHtml(status.whatsapp.note)}</p>
     </div>
   `;
+}
+
+function wireConnect() {
+  const btn = document.getElementById('shop-domain-save');
+  if (!btn) return;
+  btn.onclick = async () => {
+    const value = document.getElementById('shop-domain-input').value.trim();
+    if (!value) return;
+    await api('/api/org', { method: 'PATCH', body: JSON.stringify({ shop_domain: value }) });
+    await navigate('connect');
+  };
 }
 
 async function renderReports() {
@@ -510,6 +529,7 @@ async function navigate(page) {
       });
     } else if (page === 'connect') {
       content.innerHTML = await renderConnect();
+      wireConnect();
     } else if (page === 'reports') {
       content.innerHTML = await renderReports();
     } else if (page === 'aiagent') {

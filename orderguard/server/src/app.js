@@ -9,11 +9,26 @@ import { seedDemoData } from './seed.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
-app.use(express.json());
+app.use(express.json({ verify: (req, res, buf) => { req.rawBody = buf.toString('utf8'); } }));
+
+// Shopify order/product/variant IDs are 18-19 digit numbers, which exceed
+// JavaScript's safe integer range (2^53) and get silently corrupted by
+// JSON.parse's default number handling. Quote any bare integer of 16+
+// digits as a string before parsing, so IDs round-trip exactly.
+function parseShopifyJsonSafe(rawBody) {
+  const safe = rawBody.replace(/:\s*(-?\d{16,})(\s*[,}\]])/g, ': "$1"$2');
+  return JSON.parse(safe);
+}
 
 const org = ensureDemoOrg();
 seedDefaultWorkflows(org.id);
 await seedDemoData(org.id);
+
+// org's shop_domain can change at runtime (connecting a real Shopify store),
+// so always re-read it fresh rather than trusting the object captured above.
+function getOrg() {
+  return db.prepare('SELECT * FROM orgs WHERE id = ?').get(org.id);
+}
 
 app.use(express.static(path.join(__dirname, '..', '..', 'public')));
 
@@ -31,10 +46,20 @@ app.get('/api/overview', (req, res) => {
   const totalOrders = db.prepare('SELECT COUNT(*) AS c FROM orders WHERE org_id = ?').get(org.id).c;
   const rtoRate = totalOrders > 0 ? Math.round((cancelledCount / totalOrders) * 100) : 0;
 
+  const freshOrg = getOrg();
   res.json({
-    org: { name: org.name, plan: org.plan, shop_domain: org.shop_domain },
+    org: { name: freshOrg.name, plan: freshOrg.plan, shop_domain: freshOrg.shop_domain },
     stats: { totalRevenue, codAtRisk, cancelledCount, totalOrders, rtoRate },
   });
+});
+
+// ---- Org settings (connect a real Shopify store) ----
+app.patch('/api/org', (req, res) => {
+  const { shop_domain } = req.body;
+  if (typeof shop_domain === 'string' && shop_domain.trim()) {
+    db.prepare('UPDATE orgs SET shop_domain = ? WHERE id = ?').run(shop_domain.trim(), org.id);
+  }
+  res.json({ org: getOrg() });
 });
 
 // ---- Contacts ----
@@ -109,7 +134,8 @@ app.patch('/api/workflows/:id', (req, res) => {
 app.post('/api/webhooks/shopify', async (req, res) => {
   const topic = req.headers['x-shopify-topic'];
   try {
-    await handleShopifyOrderEvent(org.id, topic, req.body);
+    const payload = req.rawBody ? parseShopifyJsonSafe(req.rawBody) : req.body;
+    await handleShopifyOrderEvent(org.id, topic, payload);
     res.json({ ok: true });
   } catch (err) {
     res.status(400).json({ error: err.message });
@@ -180,13 +206,18 @@ app.get('/api/dev/whatsapp-log', (req, res) => {
 
 // ---- Connect Accounts (status only — no real OAuth yet) ----
 app.get('/api/connect-status', (req, res) => {
+  const freshOrg = getOrg();
+  const isDemoDomain = freshOrg.shop_domain === 'demo-store.myshopify.com';
   res.json({
     shopify: {
-      connected: !!org.shop_domain,
-      shop_domain: org.shop_domain,
-      note: org.shop_domain
-        ? 'Demo store connected (simulated). Connect a real store to replace this with live orders.'
-        : 'Not connected.',
+      connected: !!freshOrg.shop_domain,
+      shop_domain: freshOrg.shop_domain,
+      webhook_url: `${req.protocol}://${req.get('host')}/api/webhooks/shopify`,
+      note: !freshOrg.shop_domain
+        ? 'Not connected.'
+        : isDemoDomain
+        ? 'Demo store connected (simulated). Enter your real store domain above to connect it.'
+        : 'Real store connected — set up its webhooks to the URL below to receive live orders.',
     },
     whatsapp: {
       provider: process.env.INTERAKT_API_KEY ? 'interakt' : process.env.META_ACCESS_TOKEN ? 'meta' : 'mock',
