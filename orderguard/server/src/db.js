@@ -35,9 +35,21 @@ export const db = {
 // otherwise create a duplicate org on every restart once that domain changes.
 export function ensureDemoOrg() {
   const existing = db.prepare('SELECT * FROM orgs ORDER BY id ASC LIMIT 1').get();
-  if (existing) return existing;
+  // Render's free tier disk is ephemeral — the sqlite file is wiped on every
+  // redeploy and on waking up from an idle spin-down. SHOPIFY_SHOP_DOMAIN is
+  // a Render *environment variable*, which does survive restarts, so if it's
+  // set, the org is created already connected to the real store and never
+  // seeded with demo data, even after a fresh wipe.
+  const shopDomain = process.env.SHOPIFY_SHOP_DOMAIN || 'demo-store.myshopify.com';
+  if (existing) {
+    if (process.env.SHOPIFY_SHOP_DOMAIN && existing.shop_domain !== shopDomain) {
+      db.prepare('UPDATE orgs SET shop_domain = ? WHERE id = ?').run(shopDomain, existing.id);
+      return { ...existing, shop_domain: shopDomain };
+    }
+    return existing;
+  }
   const info = db.prepare(
     'INSERT INTO orgs (name, shop_domain, wa_phone_number_id, plan) VALUES (?, ?, ?, ?)'
-  ).run('Demo Store', 'demo-store.myshopify.com', null, 'pro');
+  ).run(shopDomain === 'demo-store.myshopify.com' ? 'Demo Store' : 'Tribal Zone', shopDomain, null, 'pro');
   return db.prepare('SELECT * FROM orgs WHERE id = ?').get(info.lastInsertRowid);
 }
