@@ -121,14 +121,29 @@ app.get('/api/conversations/:id/messages', (req, res) => {
   res.json({ messages });
 });
 
-app.post('/api/conversations/:id/messages', (req, res) => {
+app.post('/api/conversations/:id/messages', async (req, res) => {
   const convo = db.prepare('SELECT * FROM conversations WHERE id = ? AND org_id = ?').get(req.params.id, org.id);
   if (!convo) return res.status(404).json({ error: 'not found' });
   const body = String(req.body.body || '').trim();
   if (!body) return res.status(400).json({ error: 'body required' });
+  const contact = db.prepare('SELECT * FROM contacts WHERE id = ?').get(convo.contact_id);
+  if (contact) await sendWhatsAppMessage(contact.phone, body);
   logMessage(convo.id, 'out', body, false);
   db.prepare("UPDATE conversations SET updated_at = datetime('now') WHERE id = ?").run(convo.id);
   res.json({ ok: true });
+});
+
+app.patch('/api/conversations/:id', (req, res) => {
+  const convo = db.prepare('SELECT * FROM conversations WHERE id = ? AND org_id = ?').get(req.params.id, org.id);
+  if (!convo) return res.status(404).json({ error: 'not found' });
+  const { status, assignee } = req.body;
+  if (status && !['open', 'pending', 'closed'].includes(status)) {
+    return res.status(400).json({ error: 'invalid status' });
+  }
+  db.prepare(
+    "UPDATE conversations SET status = COALESCE(?, status), assignee = COALESCE(?, assignee), updated_at = datetime('now') WHERE id = ?"
+  ).run(status || null, assignee || null, convo.id);
+  res.json({ conversation: db.prepare('SELECT * FROM conversations WHERE id = ?').get(convo.id) });
 });
 
 // ---- Workflows ----

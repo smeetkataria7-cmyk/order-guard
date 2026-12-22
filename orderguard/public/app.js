@@ -15,6 +15,7 @@ const PAGE_TITLES = {
 };
 
 let activeConvoId = null;
+let activeInboxTab = 'open';
 
 async function api(path, options) {
   const res = await fetch(path, {
@@ -110,20 +111,38 @@ async function renderWorkflows() {
   `;
 }
 
+const INBOX_TABS = [
+  { key: 'unassigned', label: 'Unassigned', filter: (c) => c.status !== 'closed' && !c.assignee },
+  { key: 'open', label: 'Open', filter: (c) => c.status === 'open' || c.status === 'pending' },
+  { key: 'closed', label: 'Closed', filter: (c) => c.status === 'closed' },
+  { key: 'all', label: 'All', filter: () => true },
+];
+
 async function renderInbox() {
   const { conversations } = await api('/api/conversations');
-  const listHtml = conversations.length
-    ? conversations
+  const tabCounts = Object.fromEntries(INBOX_TABS.map((t) => [t.key, conversations.filter(t.filter).length]));
+  const tabsHtml = INBOX_TABS.map(
+    (t) => `<button class="inbox-tab ${t.key === activeInboxTab ? 'active' : ''}" data-tab="${t.key}">
+      ${t.label} <span class="count">${tabCounts[t.key]}</span>
+    </button>`
+  ).join('');
+
+  const activeTab = INBOX_TABS.find((t) => t.key === activeInboxTab) || INBOX_TABS[0];
+  const filtered = conversations.filter(activeTab.filter);
+  const listHtml = filtered.length
+    ? filtered
         .map(
           (c) => `<div class="convo-item ${c.id === activeConvoId ? 'active' : ''}" data-convo="${c.id}">
-            <div class="name">${escapeHtml(c.contact_name)} ${c.unread ? '🟢' : ''}</div>
-            <div class="meta">${escapeHtml(c.channel)} &middot; ${escapeHtml(c.status)} &middot; ${escapeHtml(c.updated_at)}</div>
+            <div class="name">${escapeHtml(c.contact_name)} ${c.unread ? '<span class="unread-dot"></span>' : ''}</div>
+            <div class="meta">${escapeHtml(c.channel)} &middot; <span class="badge ${c.status}">${escapeHtml(c.status)}</span>
+              ${c.assignee ? `&middot; ${escapeHtml(c.assignee)}` : ''}</div>
           </div>`
         )
         .join('')
-    : `<div class="empty">No conversations yet.</div>`;
+    : `<div class="empty">No conversations in "${activeTab.label}".</div>`;
 
   return `
+    <div class="inbox-tabs">${tabsHtml}</div>
     <div class="inbox-layout">
       <div class="convo-list">${listHtml}</div>
       <div class="convo-thread" id="convo-thread">
@@ -133,10 +152,37 @@ async function renderInbox() {
   `;
 }
 
+function wireInboxTabs() {
+  document.querySelectorAll('[data-tab]').forEach((el) => {
+    el.onclick = async () => {
+      activeInboxTab = el.dataset.tab;
+      activeConvoId = null;
+      await navigate('inbox');
+    };
+  });
+}
+
 async function renderThread(convoId) {
-  const { messages } = await api(`/api/conversations/${convoId}/messages`);
+  const [{ messages }, { conversations }] = await Promise.all([
+    api(`/api/conversations/${convoId}/messages`),
+    api('/api/conversations'),
+  ]);
+  const convo = conversations.find((c) => c.id === convoId);
   const thread = document.getElementById('convo-thread');
   thread.innerHTML = `
+    <div class="convo-header">
+      <div>
+        <strong>${escapeHtml(convo?.contact_name || '')}</strong>
+        <span style="color:#6b7280;">&nbsp;${escapeHtml(convo?.contact_phone || '')}</span>
+      </div>
+      <div class="convo-actions">
+        <select id="status-select">
+          <option value="open" ${convo?.status === 'open' ? 'selected' : ''}>Open</option>
+          <option value="pending" ${convo?.status === 'pending' ? 'selected' : ''}>Pending</option>
+          <option value="closed" ${convo?.status === 'closed' ? 'selected' : ''}>Closed</option>
+        </select>
+      </div>
+    </div>
     <div class="convo-messages">
       ${messages.map((m) => `<div class="msg ${m.direction}">${escapeHtml(m.body)}</div>`).join('')}
     </div>
@@ -152,6 +198,10 @@ async function renderThread(convoId) {
     await api(`/api/conversations/${convoId}/messages`, { method: 'POST', body: JSON.stringify({ body }) });
     input.value = '';
     await renderThread(convoId);
+  };
+  document.getElementById('status-select').onchange = async (e) => {
+    await api(`/api/conversations/${convoId}`, { method: 'PATCH', body: JSON.stringify({ status: e.target.value }) });
+    await navigate('inbox');
   };
 }
 
@@ -520,6 +570,7 @@ async function navigate(page) {
       });
     } else if (page === 'inbox') {
       content.innerHTML = await renderInbox();
+      wireInboxTabs();
       content.querySelectorAll('[data-convo]').forEach((el) => {
         el.onclick = async () => {
           activeConvoId = Number(el.dataset.convo);
