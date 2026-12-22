@@ -82,12 +82,24 @@ export async function handleShopifyOrderEvent(orgId, topic, payload) {
     'checkouts/create': 'cart_abandoned',
   };
   const trigger = triggerMap[topic];
-  if (trigger) {
+  if (trigger && claimWorkflowTrigger(orgId, order.id, trigger)) {
     await runWorkflowsForTrigger(orgId, trigger, order, contact);
   }
-  if (trigger === 'order_placed' && codRiskScore >= 70) {
+  if (trigger === 'order_placed' && codRiskScore >= 70 && claimWorkflowTrigger(orgId, order.id, 'cod_risk_high')) {
     await runWorkflowsForTrigger(orgId, 'cod_risk_high', order, contact);
   }
 
   return { contact, order, codRiskScore };
+}
+
+// Returns true the first time this (order, trigger) pair is seen, and false
+// on any repeat — so a retried Shopify webhook delivery can't fire the same
+// WhatsApp workflow message twice for the same order.
+function claimWorkflowTrigger(orgId, orderId, trigger) {
+  try {
+    db.prepare('INSERT INTO workflow_runs (org_id, order_id, trigger) VALUES (?, ?, ?)').run(orgId, orderId, trigger);
+    return true;
+  } catch (err) {
+    return false;
+  }
 }

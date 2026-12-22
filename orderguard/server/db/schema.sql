@@ -120,3 +120,14 @@ CREATE TABLE IF NOT EXISTS shipments (
   last_update TEXT,
   updated_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
+
+-- Guards against a workflow firing twice for the same order (e.g. Shopify
+-- retrying a webhook delivery that was slow to acknowledge).
+CREATE TABLE IF NOT EXISTS workflow_runs (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  org_id INTEGER NOT NULL REFERENCES orgs(id),
+  order_id INTEGER NOT NULL REFERENCES orders(id),
+  trigger TEXT NOT NULL,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  UNIQUE(org_id, order_id, trigger)
+);
