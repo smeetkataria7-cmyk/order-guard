@@ -1,4 +1,4 @@
-import Database from 'better-sqlite3';
+import { DatabaseSync } from 'node:sqlite';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -6,12 +6,28 @@ import { fileURLToPath } from 'node:url';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const dbPath = process.env.DATABASE_FILE || path.join(__dirname, '..', 'db', 'orderguard.sqlite');
 
-export const db = new Database(dbPath);
-db.pragma('journal_mode = WAL');
-db.pragma('foreign_keys = ON');
+const raw = new DatabaseSync(dbPath);
+raw.exec('PRAGMA journal_mode = WAL');
+raw.exec('PRAGMA foreign_keys = ON');
 
 const schema = fs.readFileSync(path.join(__dirname, '..', 'db', 'schema.sql'), 'utf8');
-db.exec(schema);
+raw.exec(schema);
+
+// Thin wrapper so the rest of the app can keep using the better-sqlite3-style
+// db.prepare(sql).get/all/run(...) API without further changes.
+export const db = {
+  prepare(sql) {
+    const stmt = raw.prepare(sql);
+    return {
+      get: (...params) => stmt.get(...params),
+      all: (...params) => stmt.all(...params),
+      run: (...params) => stmt.run(...params),
+    };
+  },
+  exec(sql) {
+    return raw.exec(sql);
+  },
+};
 
 export function ensureDemoOrg() {
   const existing = db.prepare('SELECT * FROM orgs WHERE shop_domain = ?').get('demo-store.myshopify.com');
