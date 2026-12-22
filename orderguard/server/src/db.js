@@ -29,8 +29,12 @@ export const db = {
   },
 };
 
+// Single-tenant app: there is always exactly one org. Use whichever one
+// already exists (even after its shop_domain has been changed to a real
+// store) rather than looking it up by the placeholder domain, which would
+// otherwise create a duplicate org on every restart once that domain changes.
 export function ensureDemoOrg() {
-  const existing = db.prepare('SELECT * FROM orgs WHERE shop_domain = ?').get('demo-store.myshopify.com');
+  const existing = db.prepare('SELECT * FROM orgs ORDER BY id ASC LIMIT 1').get();
   if (existing) return existing;
   const info = db.prepare(
     'INSERT INTO orgs (name, shop_domain, wa_phone_number_id, plan) VALUES (?, ?, ?, ?)'

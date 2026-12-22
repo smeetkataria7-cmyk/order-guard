@@ -22,7 +22,12 @@ function parseShopifyJsonSafe(rawBody) {
 
 const org = ensureDemoOrg();
 seedDefaultWorkflows(org.id);
-await seedDemoData(org.id);
+// Only seed demo data while still on the placeholder shop domain — once a
+// real store is connected (shop_domain changed), never reseed, even across
+// a Render free-tier restart where the orders table could otherwise be empty.
+if (org.shop_domain === 'demo-store.myshopify.com') {
+  await seedDemoData(org.id);
+}
 
 // org's shop_domain can change at runtime (connecting a real Shopify store),
 // so always re-read it fresh rather than trusting the object captured above.
@@ -60,6 +65,20 @@ app.patch('/api/org', (req, res) => {
     db.prepare('UPDATE orgs SET shop_domain = ? WHERE id = ?').run(shop_domain.trim(), org.id);
   }
   res.json({ org: getOrg() });
+});
+
+// One-time wipe of seeded demo orders/contacts/conversations etc, for
+// switching from the sample demo data to a freshly connected real store.
+app.post('/api/dev/clear-demo-data', (req, res) => {
+  db.prepare(
+    'DELETE FROM messages WHERE conversation_id IN (SELECT id FROM conversations WHERE org_id = ?)'
+  ).run(org.id);
+  const tables = ['conversations', 'tickets', 'shipments', 'broadcasts', 'orders', 'contacts'];
+  for (const t of tables) {
+    db.prepare(`DELETE FROM ${t} WHERE org_id = ?`).run(org.id);
+  }
+  db.prepare('UPDATE workflows SET total_enrolled = 0 WHERE org_id = ?').run(org.id);
+  res.json({ ok: true });
 });
 
 // ---- Contacts ----
